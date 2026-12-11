@@ -148,6 +148,31 @@ class TestInputDialogLargeMessageFonts(unittest.TestCase):
         self.assertFalse(self.dialog.message_label.wordWrap())
 
 
+class TestManualRefillDialog(unittest.TestCase):
+    def test_quantity_dialog_stays_above_the_keyboard_on_reopen(self):
+        app = QApplication.instance() or QApplication([])
+        window = QWidget()
+        self.addCleanup(window.close)
+        window.resize(1920, 1080)
+        window.keyboard = QWidget(window)
+        dialog = RefillDialog(window)
+        initial_position = dialog.pos()
+        window.show()
+
+        for keyboard_top in (726, 734):  # Standard and Snowball
+            with self.subTest(keyboard_top=keyboard_top):
+                window.keyboard.setGeometry(0, keyboard_top, window.width(), 256)
+                dialog.show_dialog()
+                app.processEvents()
+                self.assertGreaterEqual(dialog.y(), 0)
+                self.assertEqual(dialog.y() + dialog.height() + 8, keyboard_top)
+                dialog.hide()
+
+        window.keyboard.hide()
+        dialog.show_dialog()
+        self.assertEqual(dialog.pos(), initial_position)
+
+
 class TestRefillPopupPreviewModes(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

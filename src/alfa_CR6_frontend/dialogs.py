@@ -1464,11 +1464,13 @@ class RecoveryInfoDialog(QDialog):
 class RefillDialog(BaseDialog):
 
     ui_file_name = "refill_dialog.ui"
+    KEYBOARD_GAP = 8
 
     def __init__(self, *args, **kwargs):
 
         super().__init__(*args, **kwargs)
 
+        self._default_y = self.y()
         self.content_container.textChanged.connect(self.on_text_changed)
         self.esc_button.clicked.connect(self.close_actions)
 
@@ -1585,6 +1587,12 @@ class RefillDialog(BaseDialog):
         if unit:
             self.unit_label.setText(unit)
 
+        keyboard = getattr(self.parent(), "keyboard", None)
+        y = self._default_y
+        if keyboard is not None and keyboard.isVisible():
+            available_y = keyboard.y() - self.height() - self.KEYBOARD_GAP
+            y = max(0, min(y, available_y))
+        self.move(self.x(), y)
         self.show()
 
 
