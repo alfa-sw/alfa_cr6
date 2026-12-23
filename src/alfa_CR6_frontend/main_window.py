@@ -876,7 +876,8 @@ class MainWindow(QMainWindow):  # pylint:  disable=too-many-instance-attributes
             action_cb=None,
             action_cb_args=None,
             message_image=None,
-            message_image_scale_factor=1.0
+            message_image_scale_factor=1.0,
+            clear_empty_enter=False
     ):
 
         self.input_dialog.show_dialog(
@@ -894,6 +895,7 @@ class MainWindow(QMainWindow):  # pylint:  disable=too-many-instance-attributes
             use_combo_for_choice=use_combo_for_choice,
             large_message_layout=large_message_layout,
             ok_requires_content=ok_requires_content,
+            clear_empty_enter=clear_empty_enter,
             action_text=action_text,
             action_cb=action_cb,
             action_cb_args=action_cb_args,

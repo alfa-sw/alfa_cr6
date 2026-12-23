@@ -1330,6 +1330,7 @@ class BaseApplication(QApplication):  # pylint:  disable=too-many-instance-attri
         # ~ logging.warning(f" ###### barcode({type(barcode)}):{barcode}")
 
         if (getattr(self, 'barcode_read_blocked_on_refill', False)):
+            logging.warning("BARCODE IGNORED: refill block is active")
             return None
 
         if not barcode or (not self.ready_to_read_a_barcode and not self._crx_ja_block_sequence_active):

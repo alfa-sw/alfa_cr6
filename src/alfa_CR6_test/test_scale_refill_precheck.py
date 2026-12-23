@@ -333,12 +333,66 @@ class _Button:
         self.enabled = enabled
 
 
+class TestManualRefillBarcode(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        self.window = QWidget()
+        self.addCleanup(self.window.close)
+        self.window.toggle_keyboard = mock.Mock()
+        self.dialog = InputDialog(self.window)
+        self.window.input_dialog = self.dialog
+        self.window.open_input_dialog = self.dialog.show_dialog
+        self.window.show()
+        blocked = mock.patch.object(
+            self.app, "barcode_read_blocked_on_refill", True, create=True)
+        blocked.start()
+        self.addCleanup(blocked.stop)
+        helper = home_page.RefillProcedureHelper.__new__(home_page.RefillProcedureHelper)
+        helper.parent = mock.Mock(main_window=self.window)
+        self.process = helper._cb_input_barcode = mock.Mock()
+        helper.run()
+        self.field = self.dialog.content_container
+
+    def test_blank_ok_keeps_prompt_open_until_cancel(self):
+        for text in ("", "   "):
+            self.field.setPlainText(text)
+            self.assertFalse(self.dialog.ok_button.isEnabled())
+            self.dialog.ok_button.click()
+            self.assertTrue(self.dialog.isVisible())
+            self.assertTrue(self.app.barcode_read_blocked_on_refill)
+        self.dialog.esc_button.click()
+        self.assertFalse(self.app.barcode_read_blocked_on_refill)
+        self.process.assert_not_called()
+
+    def test_blank_enter_does_not_submit_first_digit_of_next_scan(self):
+        with mock.patch.object(asyncio, "get_event_loop") as get_loop:
+            schedule = get_loop.return_value.call_later
+            self.field.insertPlainText("  \n")
+            self.assertEqual(self.field.toPlainText(), "")
+            self.assertFalse(self.dialog.ok_button.isEnabled())
+            self.field.insertPlainText("5")
+            self.assertTrue(self.dialog.ok_button.isEnabled())
+            schedule.assert_not_called()
+            self.field.insertPlainText("3001234\n")
+            schedule.assert_called_once()
+            schedule.call_args.args[1]()
+        self.process.assert_called_once_with("53001234")
+
+    def test_next_prompt_accepts_empty_confirmation(self):
+        self.dialog.show_dialog(content=None)
+        self.assertTrue(self.dialog.ok_button.isEnabled())
+
+
 class TestRequiredDialogContent(unittest.TestCase):
     def setUp(self):
         self.callback_calls = []
         self.dialog = mock.Mock(
             ok_requires_content=True,
             ok_on_enter=True,
+            clear_empty_enter=False,
             content_container=_Content(),
             ok_button=_Button(),
         )
