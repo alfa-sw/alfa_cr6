@@ -596,6 +596,8 @@ class RefillProcedureHelper:
             message_image=get_res("IMAGE", "refill_scan_can_full.png"),
             content="",
             ok_cb=self._cb_input,
+            ok_requires_content=True,
+            clear_empty_enter=True,
             ok_on_enter=1)
 
 

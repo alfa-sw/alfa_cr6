@@ -131,7 +131,7 @@ def manual_scenarios():
         popup("M01", "Scansione iniziale del barcode",
               "please, input barcode for refill", "SP_MessageBoxQuestion",
               message_image=get_res("IMAGE", "refill_scan_can_full.png"),
-              content="", ok_on_enter=1),
+              content="", ok_on_enter=1, ok_requires_content=True, clear_empty_enter=True),
         alert("M02", "Colorante non configurato",
               tr_("The code entered '{}' does not match any toner on HEAD {} ({})")
               .format("123456789", "1", "A"), show_cancel=False),
