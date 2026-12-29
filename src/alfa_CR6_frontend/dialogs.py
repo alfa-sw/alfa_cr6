@@ -733,6 +733,7 @@ class InputDialog(BaseDialog):
         self.__action_cb_args = None
         self.ok_on_enter = None
         self.ok_requires_content = False
+        self.clear_empty_enter = False
 
         self.choices = []
         self.use_combo_for_choice = False
@@ -932,6 +933,10 @@ class InputDialog(BaseDialog):
         content_is_valid = bool(cnt_.strip())
         if self.ok_requires_content:
             self.ok_button.setEnabled(content_is_valid)
+            if self.clear_empty_enter and not content_is_valid and "\n" in cnt_:
+                # A leftover newline would submit the first digit of the next scan.
+                self.content_container.clear()
+                return
 
         if self.ok_on_enter and self.on_ok_button_clicked:
             if "\n" in cnt_ and (
@@ -957,7 +962,8 @@ class InputDialog(BaseDialog):
         action_cb=None,
         action_cb_args=None,
         message_image=None,
-        message_image_scale_factor=1.0):
+        message_image_scale_factor=1.0,
+        clear_empty_enter=False):
 
         """ 'SP_MessageBoxCritical', 'SP_MessageBoxInformation', 'SP_MessageBoxQuestion', 'SP_MessageBoxWarning' """
 
@@ -965,6 +971,7 @@ class InputDialog(BaseDialog):
 
         self.ok_on_enter = ok_on_enter
         self.ok_requires_content = bool(ok_requires_content)
+        self.clear_empty_enter = clear_empty_enter
         self.use_combo_for_choice = bool(use_combo_for_choice)
 
         if icon_name is None:
@@ -1464,11 +1471,13 @@ class RecoveryInfoDialog(QDialog):
 class RefillDialog(BaseDialog):
 
     ui_file_name = "refill_dialog.ui"
+    KEYBOARD_GAP = 8
 
     def __init__(self, *args, **kwargs):
 
         super().__init__(*args, **kwargs)
 
+        self._default_y = self.y()
         self.content_container.textChanged.connect(self.on_text_changed)
         self.esc_button.clicked.connect(self.close_actions)
 
@@ -1585,6 +1594,12 @@ class RefillDialog(BaseDialog):
         if unit:
             self.unit_label.setText(unit)
 
+        keyboard = getattr(self.parent(), "keyboard", None)
+        y = self._default_y
+        if keyboard is not None and keyboard.isVisible():
+            available_y = keyboard.y() - self.height() - self.KEYBOARD_GAP
+            y = max(0, min(y, available_y))
+        self.move(self.x(), y)
         self.show()
 
 

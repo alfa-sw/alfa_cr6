@@ -148,6 +148,31 @@ class TestInputDialogLargeMessageFonts(unittest.TestCase):
         self.assertFalse(self.dialog.message_label.wordWrap())
 
 
+class TestManualRefillDialog(unittest.TestCase):
+    def test_quantity_dialog_stays_above_the_keyboard_on_reopen(self):
+        app = QApplication.instance() or QApplication([])
+        window = QWidget()
+        self.addCleanup(window.close)
+        window.resize(1920, 1080)
+        window.keyboard = QWidget(window)
+        dialog = RefillDialog(window)
+        initial_position = dialog.pos()
+        window.show()
+
+        for keyboard_top in (726, 734):  # Standard and Snowball
+            with self.subTest(keyboard_top=keyboard_top):
+                window.keyboard.setGeometry(0, keyboard_top, window.width(), 256)
+                dialog.show_dialog()
+                app.processEvents()
+                self.assertGreaterEqual(dialog.y(), 0)
+                self.assertEqual(dialog.y() + dialog.height() + 8, keyboard_top)
+                dialog.hide()
+
+        window.keyboard.hide()
+        dialog.show_dialog()
+        self.assertEqual(dialog.pos(), initial_position)
+
+
 class TestRefillPopupPreviewModes(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -308,12 +333,66 @@ class _Button:
         self.enabled = enabled
 
 
+class TestManualRefillBarcode(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        self.window = QWidget()
+        self.addCleanup(self.window.close)
+        self.window.toggle_keyboard = mock.Mock()
+        self.dialog = InputDialog(self.window)
+        self.window.input_dialog = self.dialog
+        self.window.open_input_dialog = self.dialog.show_dialog
+        self.window.show()
+        blocked = mock.patch.object(
+            self.app, "barcode_read_blocked_on_refill", True, create=True)
+        blocked.start()
+        self.addCleanup(blocked.stop)
+        helper = home_page.RefillProcedureHelper.__new__(home_page.RefillProcedureHelper)
+        helper.parent = mock.Mock(main_window=self.window)
+        self.process = helper._cb_input_barcode = mock.Mock()
+        helper.run()
+        self.field = self.dialog.content_container
+
+    def test_blank_ok_keeps_prompt_open_until_cancel(self):
+        for text in ("", "   "):
+            self.field.setPlainText(text)
+            self.assertFalse(self.dialog.ok_button.isEnabled())
+            self.dialog.ok_button.click()
+            self.assertTrue(self.dialog.isVisible())
+            self.assertTrue(self.app.barcode_read_blocked_on_refill)
+        self.dialog.esc_button.click()
+        self.assertFalse(self.app.barcode_read_blocked_on_refill)
+        self.process.assert_not_called()
+
+    def test_blank_enter_does_not_submit_first_digit_of_next_scan(self):
+        with mock.patch.object(asyncio, "get_event_loop") as get_loop:
+            schedule = get_loop.return_value.call_later
+            self.field.insertPlainText("  \n")
+            self.assertEqual(self.field.toPlainText(), "")
+            self.assertFalse(self.dialog.ok_button.isEnabled())
+            self.field.insertPlainText("5")
+            self.assertTrue(self.dialog.ok_button.isEnabled())
+            schedule.assert_not_called()
+            self.field.insertPlainText("3001234\n")
+            schedule.assert_called_once()
+            schedule.call_args.args[1]()
+        self.process.assert_called_once_with("53001234")
+
+    def test_next_prompt_accepts_empty_confirmation(self):
+        self.dialog.show_dialog(content=None)
+        self.assertTrue(self.dialog.ok_button.isEnabled())
+
+
 class TestRequiredDialogContent(unittest.TestCase):
     def setUp(self):
         self.callback_calls = []
         self.dialog = mock.Mock(
             ok_requires_content=True,
             ok_on_enter=True,
+            clear_empty_enter=False,
             content_container=_Content(),
             ok_button=_Button(),
         )

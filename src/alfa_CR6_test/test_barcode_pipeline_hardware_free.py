@@ -68,6 +68,15 @@ class TestBarcodeReaderFiltering(unittest.TestCase):
     def _read(self, value):
         self.loop.run_until_complete(self.reader.manual_read(value))
 
+    def test_refill_block_logs_discard_without_processing_order(self):
+        app = mock.Mock(barcode_read_blocked_on_refill=True)
+        with self.assertLogs(level="WARNING") as logs:
+            result = self.loop.run_until_complete(
+                BaseApplication.on_barcode_read(app, "260802001001"))
+        self.assertIsNone(result)
+        self.assertEqual(app.mock_calls, [])
+        self.assertIn("BARCODE IGNORED: refill block is active", logs.output[0])
+
     def test_known_valid_alfa_barcodes_reach_handler(self):
         valid = (
             "201027001001",
